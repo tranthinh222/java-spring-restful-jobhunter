@@ -1,13 +1,18 @@
 package vn.hoidanit.jobhunter.controller;
 
 import jakarta.validation.Valid;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import vn.hoidanit.jobhunter.domain.Company;
+import vn.hoidanit.jobhunter.domain.dto.ResultPaginationDTO;
 import vn.hoidanit.jobhunter.service.CompanyService;
 
+
 import java.util.List;
+import java.util.Optional;
 
 @RestController
 public class CompanyController {
@@ -24,8 +29,18 @@ public class CompanyController {
     }
 
     @GetMapping ("/companies")
-    public ResponseEntity<List<Company>> getAllCompanies() {
-        return ResponseEntity.status(HttpStatus.OK).body(this.companyService.getAllCompanies());
+    public ResponseEntity<ResultPaginationDTO> getAllCompanies(
+            @RequestParam("current") Optional<String> currentOptional,
+            @RequestParam("pageSize") Optional<String> pageSizeOptional
+
+    ) {
+        String sCurrentPage = currentOptional.isPresent() ? currentOptional.get() : "";
+        String sPageSize = pageSizeOptional.isPresent() ? pageSizeOptional.get() : "";
+
+        int currentPage = Integer.parseInt(sCurrentPage) - 1;
+        int pageSize = Integer.parseInt(sPageSize);
+        Pageable pageable = PageRequest.of(currentPage, pageSize);
+        return ResponseEntity.status(HttpStatus.OK).body(this.companyService.getAllCompanies(pageable));
     }
 
     @PutMapping("/companies")
