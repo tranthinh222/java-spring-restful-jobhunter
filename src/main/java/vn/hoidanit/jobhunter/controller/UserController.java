@@ -1,22 +1,26 @@
 package vn.hoidanit.jobhunter.controller;
 
-import org.springframework.data.domain.PageRequest;
+import com.turkraft.springfilter.boot.Filter;
+import jakarta.validation.Valid;
 import org.springframework.data.domain.Pageable;
-import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.web.bind.annotation.*;
 import vn.hoidanit.jobhunter.domain.User;
+import vn.hoidanit.jobhunter.domain.dto.ResCreateUserDTO;
+import vn.hoidanit.jobhunter.domain.dto.ResUpdateUserDTO;
+import vn.hoidanit.jobhunter.domain.dto.ResUserDTO;
 import vn.hoidanit.jobhunter.domain.dto.ResultPaginationDTO;
 import vn.hoidanit.jobhunter.service.UserService;
+import vn.hoidanit.jobhunter.util.annotation.ApiMessage;
 import vn.hoidanit.jobhunter.util.error.IdInvalidException;
 
-import java.util.List;
-import java.util.Optional;
 
 
 @RestController
+@RequestMapping("/api/v1")
 public class UserController {
     private final UserService userService;
     private final PasswordEncoder passwordEncoder;
@@ -28,48 +32,61 @@ public class UserController {
 
 
     @GetMapping("/users")
+    @ApiMessage("fetch all users")
     public ResponseEntity<ResultPaginationDTO> getAllUsers(
-            @RequestParam("current") Optional<String> currentOptional,
-            @RequestParam("pageSize") Optional<String> pageSizeOptional
+            @Filter Specification<User> spec,
+            Pageable pageable){
 
-    ){
-        String sCurrentPage = currentOptional.isPresent() ? currentOptional.get() : "";
-        String sPageSize = pageSizeOptional.isPresent() ? pageSizeOptional.get() : "";
-
-        int currentPage = Integer.parseInt(sCurrentPage) - 1;
-        int pageSize = Integer.parseInt(sPageSize);
-        Pageable pageable = PageRequest.of(currentPage, pageSize);
-        return ResponseEntity.status(HttpStatus.OK).body(this.userService.handleGetAllUsers(pageable));
+        return ResponseEntity.status(HttpStatus.OK).body(this.userService.handleGetAllUsers(spec, pageable));
     }
 
     @GetMapping("/users/{id}")
-    public ResponseEntity<User> getUserById(@PathVariable Long id){
-        return ResponseEntity.status(HttpStatus.OK).body(this.userService.handleGetUserById(id));
+    @ApiMessage("fetch user by id")
+    public ResponseEntity<ResUserDTO> getUserById(@PathVariable long id) throws IdInvalidException {
+        User fetchUser = this.userService.handleGetUserById(id);
+        if (fetchUser == null){
+            throw new IdInvalidException("User with id " + id + " not found");
+        }
+
+        return ResponseEntity.status(HttpStatus.OK).body(this.userService.convertToResUserDTO(fetchUser));
     }
 
 
     @PostMapping("/users")
-    public ResponseEntity<User> createUser(@RequestBody User user) {
+    @ApiMessage("Create a new user")
+    public ResponseEntity<ResCreateUserDTO> createNewUser(@Valid @RequestBody User user)
+    throws IdInvalidException {
+        boolean IsEmailExist = this.userService.isEmailExist(user.getEmail());
+        if(IsEmailExist){
+            throw new IdInvalidException("Email " + user.getEmail() + " already exist");
+        }
+
+
         String hashPassword = passwordEncoder.encode(user.getPassword());
         user.setPassword(hashPassword);
         User newUser = this.userService.handleCreateUser(user);
 
-        return ResponseEntity.status(HttpStatus.CREATED).body(newUser);
+        return ResponseEntity.status(HttpStatus.CREATED).body(this.userService.convertToResCreateUserDTO(newUser));
     }
 
 
     @DeleteMapping("/users/{id}")
-    public ResponseEntity<String> deleteUser(@PathVariable long id) throws IdInvalidException {
-        if (id >= 1500)
-        {
-            throw new IdInvalidException("id-error");
+    public ResponseEntity<Void> deleteUser(@PathVariable("id") long id) throws IdInvalidException {
+        User currentUser = this.userService.handleGetUserById(id);
+        if (currentUser == null){
+            throw new IdInvalidException("User with id " + id + " does not exist");
         }
-        return ResponseEntity.status(HttpStatus.OK).body("ericUser");
+
+        this.userService.handleDeleteUser(id);
+        return ResponseEntity.ok(null);
     }
 
     @PutMapping("/users")
-    public ResponseEntity<User> updateUser(@RequestBody User user) {
+    public ResponseEntity<ResUpdateUserDTO> updateUser(@RequestBody User user) throws IdInvalidException {
         User newUser = this.userService.handleUpdateUser(user);
-        return ResponseEntity.status(HttpStatus.OK).body(newUser);
+        if (newUser == null){
+            throw new IdInvalidException("User with id " + user.getId() + " does not exist");
+        }
+        return ResponseEntity.status(HttpStatus.OK).body(this.userService.convertToResUpdateUserDTO(newUser));
     }
 }
