@@ -1,7 +1,5 @@
-package vn.hoidanit.jobhunter.domain.dto;
+package vn.hoidanit.jobhunter.domain.response;
 
-import jakarta.persistence.EnumType;
-import jakarta.persistence.Enumerated;
 import lombok.Data;
 import vn.hoidanit.jobhunter.util.constant.GenderEnum;
 
